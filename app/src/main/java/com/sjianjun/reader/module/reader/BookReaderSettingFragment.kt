@@ -6,16 +6,22 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.InputType
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
@@ -368,14 +374,9 @@ class BookReaderSettingFragment : BaseFragment() {
             if (isCaching) {
                 EventBus.post(EventKey.CHAPTER_LIST_CAHE)
             } else {
-                MaterialAlertDialogBuilder(requireContext())
-                    .setTitle("缓存章节")
-                    .setMessage("确定缓存点击“确定”按钮，否则点击“取消”")
-                    .setPositiveButton(android.R.string.ok) { _, _ ->
-                        EventBus.post(EventKey.CHAPTER_LIST_CAHE)
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show()
+                showCacheConfigDialog {
+                    EventBus.post(EventKey.CHAPTER_LIST_CAHE)
+                }
             }
         }
         readerViewModel?.chapterCache?.observe(viewLifecycleOwner) {
@@ -383,6 +384,111 @@ class BookReaderSettingFragment : BaseFragment() {
             val normal = R.color.dn_text_color_black.color(requireContext())
             binding?.cacheChapter?.imageTintList = ColorStateList.valueOf(if (it == true) accent else normal)
         }
+    }
+
+    /** 下载前弹出拟人配置，确认后保存配置并开始缓存；下次打开自动带入上次配置 */
+    private fun showCacheConfigDialog(onStart: () -> Unit) {
+        val context = requireContext()
+        val density = context.resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val textColor = R.color.dn_text_color_black.color(context)
+        val secondaryColor = R.color.dn_text_color_black_secondary.color(context)
+        val accentColor = R.color.dn_color_primary.color(context)
+        val boxBgColor = R.color.dn_background_card.color(context)
+
+        val container = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(4))
+        }
+        container.addView(TextView(context).apply {
+            text = "间隔/抖动为毫秒，休息/冷却为秒；点数值可直接输入"
+            textSize = 13f
+            setTextColor(secondaryColor)
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(10) })
+
+        fun stepperButton(text: String, onClick: () -> Unit) = TextView(context).apply {
+            this.text = text
+            textSize = 14f
+            setTextColor(textColor)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(boxBgColor)
+                setStroke(dp(1), accentColor)
+                cornerRadius = dp(5).toFloat()
+            }
+            setOnClickListener { onClick() }
+        }
+
+        /** 与阅读器设置一致的「− 数值 +」步进行；数值可直接点击输入 */
+        fun addStepperRow(
+            label: String,
+            initial: Int,
+            step: Int,
+            min: Int,
+            max: Int,
+        ): EditText {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(TextView(context).apply {
+                text = label
+                textSize = 14f
+                setTextColor(textColor)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+            val valueEdit = EditText(context).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER
+                setText(initial.toString())
+                textSize = 14f
+                setTextColor(textColor)
+                gravity = Gravity.CENTER
+                background = null
+                isSingleLine = true
+                setPadding(0, dp(6), 0, dp(6))
+            }
+            fun applyDelta(delta: Int) {
+                val current = valueEdit.text?.toString()?.toIntOrNull() ?: initial
+                valueEdit.setText((current + delta).coerceIn(min, max).toString())
+            }
+            row.addView(stepperButton("-$step") { applyDelta(-step) }, LinearLayout.LayoutParams(dp(52), dp(30)))
+            row.addView(valueEdit, LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT))
+            row.addView(stepperButton("+$step") { applyDelta(step) }, LinearLayout.LayoutParams(dp(52), dp(30)))
+            container.addView(row, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(8) })
+            return valueEdit
+        }
+
+        val etInterval = addStepperRow("章节间隔", globalConfig.cacheIntervalMs, 100, 0, 60_000)
+        val etJitter = addStepperRow("随机抖动", globalConfig.cacheJitterMs, 100, 0, 60_000)
+        val etRestChapters = addStepperRow("休息间隔(章)", globalConfig.cacheRestChapters, 1, 0, 1000)
+        val etRestSeconds = addStepperRow("休息时长(秒)", globalConfig.cacheRestMs / 1000, 1, 0, 600)
+        val etCooldownSeconds = addStepperRow("验证冷却(秒)", globalConfig.cacheVerifyCooldownMs / 1000, 5, 0, 3600)
+
+        val dialog = MaterialAlertDialogBuilder(context)
+            .setTitle("缓存章节")
+            .setView(ScrollView(context).apply { addView(container) })
+            .setPositiveButton("开始缓存") { _, _ ->
+                fun readInt(edit: EditText, fallback: Int, min: Int, max: Int): Int =
+                    edit.text?.toString()?.toIntOrNull()?.coerceIn(min, max) ?: fallback
+                fun readSeconds(edit: EditText, fallback: Int, min: Int, max: Int): Int =
+                    readInt(edit, fallback, min, max) * 1000
+                globalConfig.cacheIntervalMs = readInt(etInterval, 800, 0, 60_000)
+                globalConfig.cacheJitterMs = readInt(etJitter, 1200, 0, 60_000)
+                globalConfig.cacheRestChapters = readInt(etRestChapters, 20, 0, 1000)
+                globalConfig.cacheRestMs = readSeconds(etRestSeconds, 5, 0, 600)
+                globalConfig.cacheVerifyCooldownMs = readSeconds(etCooldownSeconds, 30, 0, 3600)
+                onStart()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accentColor)
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(accentColor)
     }
 
     @SuppressLint("SetTextI18n")

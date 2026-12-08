@@ -269,9 +269,13 @@ class WebViewVerificationActivity : BaseActivity(), TabHost {
         /** activity 启动兜底超时：若届时 activity 仍未起来（如后台启动受限），放行后续请求，避免永久阻塞。 */
         private const val VERIFICATION_START_TIMEOUT_MS = 15 * 1000L
 
-        fun postAndWaitResult(url: String, postData: String, verificationKey: String = ""): String? =
-            synchronized(verificationLock) {
-                Log.i("WebViewVerificationActivity postAndWaitResult URL: $url, postData: $postData")
+        fun postAndWaitResult(
+            url: String,
+            postData: String,
+            headerMap: Map<String, String> = mapOf(),
+            verificationKey: String = "",
+        ): String? = synchronized(verificationLock) {
+                Log.i("WebViewVerificationActivity postAndWaitResult URL: $url, headerMap: $headerMap")
                 if (Looper.myLooper() == Looper.getMainLooper()) {
                     throw IllegalStateException("startAndWaitResult 必须在子线程中调用")
                 }
@@ -280,6 +284,7 @@ class WebViewVerificationActivity : BaseActivity(), TabHost {
                 val keyResult = UUID.randomUUID().toString()
                 val intent = Intent(App.app, WebViewVerificationActivity::class.java).apply {
                     putExtra(KEY_URL, url)
+                    putExtra(KEY_HEADER_MAP, HashMap(headerMap))
                     putExtra(KEY_POST_DATA, postData.toByteArray())
                     putExtra(KEY_RESULT, keyResult)
                     putExtra(KEY_VERIFICATION_KEY, verificationKey)
@@ -294,6 +299,7 @@ class WebViewVerificationActivity : BaseActivity(), TabHost {
                     App.app.startActivity(intent)
                 }
                 waitForResult(result, url)
+                recordVerificationCompleted(result)
                 resultMap.remove(keyResult)
                 Log.i("WebViewVerificationActivity result for $url is done")
                 gson.toJson(Response(result.url, result.html))
@@ -325,10 +331,18 @@ class WebViewVerificationActivity : BaseActivity(), TabHost {
                     App.app.startActivity(intent)
                 }
                 waitForResult(result, url)
+                recordVerificationCompleted(result)
                 resultMap.remove(keyResult)
                 Log.i("WebViewVerificationActivity result for $url is done")
                 gson.toJson(Response(result.url, result.html))
             }
+
+        /** 验证页真的打开且正常结束时记录，供批量缓存计算验证后冷却 */
+        private fun recordVerificationCompleted(result: Result) {
+            if (result.started && !result.cancelled) {
+                VerificationCooldown.onVerified(result.url)
+            }
+        }
 
         /**
          * 阻塞等待验证页完成。

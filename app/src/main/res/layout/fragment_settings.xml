@@ -210,7 +210,7 @@
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
-            android:id="@+id/read_mode_setting"
+            android:id="@+id/cache_block_images_setting"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_margin="4dp">
@@ -220,27 +220,44 @@
                 android:layout_height="wrap_content">
 
                 <TextView
-                    android:id="@+id/auto_browser_read_mode_title"
+                    android:id="@+id/cache_block_images_title"
                     style="@style/text_body2"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:layout_marginTop="8dp"
+                    android:layout_marginEnd="8dp"
                     android:layout_marginBottom="8dp"
-                    android:text="阅读模式打开网页书籍"
+                    android:text="后台抓取不加载图片（降低风控触发）"
                     android:textColor="@color/dn_colorAccent"
-                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintBottom_toTopOf="@+id/cache_block_images_summary"
+                    app:layout_constraintEnd_toStartOf="@+id/cache_block_images_switch"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toTopOf="parent" />
 
+                <TextView
+                    android:id="@+id/cache_block_images_summary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="仅影响后台网页请求，人机验证页不受影响"
+                    android:textColor="@color/dn_text_color_black_secondary"
+                    android:textSize="12sp"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toStartOf="@+id/cache_block_images_switch"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@+id/cache_block_images_title" />
+
                 <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/auto_browser_read_mode_switch"
+                    android:id="@+id/cache_block_images_switch"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    app:layout_constraintBottom_toBottomOf="@+id/auto_browser_read_mode_title"
+                    app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintTop_toTopOf="@+id/auto_browser_read_mode_title" />
+                    app:layout_constraintTop_toTopOf="parent" />
 
             </androidx.constraintlayout.widget.ConstraintLayout>
         </com.google.android.material.card.MaterialCardView>

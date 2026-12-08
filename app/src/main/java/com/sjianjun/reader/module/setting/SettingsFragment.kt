@@ -102,13 +102,6 @@ class SettingsFragment : Fragment() {
                 globalConfig.autoCheckUpdate.postValue(isChecked)
             }
 
-            globalConfig.autoBrowserReadMode.observe(viewLifecycleOwner) {
-                autoBrowserReadModeSwitch.isChecked = it
-            }
-            autoBrowserReadModeSwitch.setOnCheckedChangeListener { _, isChecked ->
-                globalConfig.autoBrowserReadMode.postValue(isChecked)
-            }
-
             appCacheClear.setOnClickListener {
                 MaterialAlertDialogBuilder(requireContext())
                     .setTitle("清除缓存")
@@ -141,6 +134,12 @@ class SettingsFragment : Fragment() {
             }
             cpuMemSwitch.setOnCheckedChangeListener { _, isChecked ->
                 globalConfig.showCpuMemInfo.postValue(isChecked)
+            }
+
+            // 后台抓取不加载图片
+            cacheBlockImagesSwitch.isChecked = globalConfig.cacheBlockImages
+            cacheBlockImagesSwitch.setOnCheckedChangeListener { _, isChecked ->
+                globalConfig.cacheBlockImages = isChecked
             }
         }
     }

@@ -329,12 +329,12 @@ class BookReaderActivity : BaseActivity() {
             val start = max(0, mPageLoader?.chapterPos ?: 0)
             viewModel.chapterCache.postValue(true)
             toast("章节缓存：开始")
-            chapterCacheJob = NovelChapterLoader.instance.cacheBatch(chapterList, start) { done, total ->
+            chapterCacheJob = NovelChapterLoader.instance.cacheBatch(chapterList, start) { done, total, failed ->
                 if (done >= total) {
                     runOnUiThread {
                         if (viewModel.chapterCache.value == true) {
                             viewModel.chapterCache.postValue(false)
-                            toast("章节缓存：完成")
+                            toast(if (failed > 0) "章节缓存：完成，$failed 章失败" else "章节缓存：完成")
                         }
                     }
                 }

@@ -10,6 +10,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.sjianjun.reader.preferences.globalConfig
 import com.sjianjun.reader.utils.gson
 import com.sjianjun.reader.utils.init
 import com.sjianjun.reader.utils.resolveRequestUserAgent
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 import org.apache.commons.text.StringEscapeUtils
+import java.io.ByteArrayInputStream
 import java.lang.ref.WeakReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -132,7 +134,19 @@ class BackstageWebView(
         }
 
         override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+            // 后台抓取只关心 HTML 正文：按需拦截图片，减少请求量、降低风控触发概率。
+            // 前台人机验证页走 CustomWebView，不受影响，验证码图片照常加载。
+            // 用 URL 后缀判断而非 request.resourceType：后者在部分 compileSdk 上解析不到。
+            if (globalConfig.cacheBlockImages && isImageUrl(request?.url?.toString())) {
+                return WebResourceResponse("image/png", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+            }
             return super.shouldInterceptRequest(view, request)
+        }
+
+        private fun isImageUrl(url: String?): Boolean {
+            if (url.isNullOrBlank()) return false
+            val path = url.substringBefore('?').substringBefore('#')
+            return IMAGE_SUFFIXES.any { path.endsWith(it, ignoreCase = true) }
         }
 
         override fun onPageFinished(view: WebView, url: String) {
@@ -201,6 +215,9 @@ class BackstageWebView(
 
     companion object {
         private val quoteRegex = "^\"|\"$".toRegex()
+        private val IMAGE_SUFFIXES = listOf(
+            ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".ico", ".avif",
+        )
     }
 
     abstract class Callback {

@@ -110,6 +110,7 @@ class LocalHttpServer(port: Int) : NanoHTTPD(port) {
                     val res = WebViewVerificationActivity.postAndWaitResult(
                         data.url!!,
                         data.postData ?: "",
+                        data.headers ?: emptyMap(),
                         data.verificationKey ?: ""
                     )
                     newFixedLengthResponse(res)

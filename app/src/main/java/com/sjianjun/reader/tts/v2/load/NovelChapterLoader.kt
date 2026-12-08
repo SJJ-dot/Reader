@@ -2,7 +2,10 @@ package com.sjianjun.reader.tts.v2.load
 
 import com.sjianjun.reader.bean.Chapter
 import com.sjianjun.reader.bean.ChapterContent
+import com.sjianjun.reader.module.verification.VerificationCooldown
+import com.sjianjun.reader.preferences.globalConfig
 import com.sjianjun.reader.repository.BookUseCase
+import com.sjianjun.reader.repository.DbFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -17,6 +20,7 @@ import kotlinx.coroutines.launch
 import sjj.alog.Log
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.random.Random
 
 /**
  * 章节加载的底层能力（默认真实实现 [BookChapterBackend]）。
@@ -150,28 +154,78 @@ class NovelChapterLoader(
     /**
      * 批量缓存：从 [fromIndex] 到章节列表末尾，逐章加载整章。
      *
-     * 返回的 Job 可取消（对应用户再次点击"缓存章节"）；[onProgress] 回调 (已完成, 总数)，
-     * 在 IO 线程回调，UI 侧自行切主线程。
+     * 返回的 Job 可取消（对应用户再次点击"缓存章节"）；[onProgress] 回调 (已完成, 总数, 失败数)，
+     * 在 IO 线程回调，UI 侧自行切主线程。已缓存章节直接跳过，不计入失败数。
      */
     fun cacheBatch(
         chapters: List<Chapter>,
         fromIndex: Int,
-        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        onProgress: (done: Int, total: Int, failed: Int) -> Unit = { _, _, _ -> },
     ): Job {
         val start = fromIndex.coerceIn(0, chapters.size)
         val total = chapters.size - start
+        // 配置在启动时读取一次：缓存过程中用户改配置不影响本次任务（弹窗已在开始前保存）
+        val intervalMs = globalConfig.cacheIntervalMs.coerceAtLeast(0)
+        val jitterMs = globalConfig.cacheJitterMs.coerceAtLeast(0)
+        val restChapters = globalConfig.cacheRestChapters.coerceAtLeast(0)
+        val restMs = globalConfig.cacheRestMs.coerceAtLeast(0)
+        val cooldownMs = globalConfig.cacheVerifyCooldownMs.coerceAtLeast(0)
         return scope.launch {
+            // Chapter.content 不落库，重启后为 null，不能用 isLoaded() 判断是否缓存过。
+            // 一次查询整本书的缓存状态（按 chapterUrl 关联），已缓存有效正文的章节直接跳过。
+            val bookId = chapters.firstOrNull()?.bookId
+            val cachedUrls: Set<String> = if (bookId.isNullOrBlank()) {
+                emptySet()
+            } else {
+                DbFactory.db.chapterContentDao().getChapterCacheStatus(bookId)
+                    .filter { it.validCount > 0 && it.errorCount == 0 }
+                    .mapTo(HashSet()) { it.chapterUrl }
+            }
             var done = 0
-            onProgress(done, total)
+            var failed = 0
+            var loadedCount = 0
+            onProgress(done, total, failed)
             for (index in start until chapters.size) {
                 ensureActive()
-                loadWholeChapter(chapters[index], foreground = false)
+                val chapter = chapters[index]
+                if (chapter.url in cachedUrls) {
+                    // 已缓存：只推进进度，不加载、不等待拟人间隔
+                    done++
+                    onProgress(done, total, failed)
+                    continue
+                }
+                // 人机验证冷却：仅「再次验证」才冷却；站点首次验证后立刻继续抓取
+                if (cooldownMs > 0) {
+                    val remaining = VerificationCooldown.remainingCooldownMs(
+                        chapter.url,
+                        cooldownMs.toLong(),
+                    )
+                    if (remaining > 0) {
+                        Log.i("$TAG 验证后冷却，等待 ${remaining}ms")
+                        delay(remaining)
+                        ensureActive()
+                    }
+                }
+                val success = loadWholeChapter(chapter, foreground = false)
+                if (!success) failed++
                 done++
-                onProgress(done, total)
-                // 章节之间留一点间隔，避免连续请求把书源打爆（与旧实现一致）
-                delay(50)
+                loadedCount++
+                onProgress(done, total, failed)
+                // 拟人节奏：基础间隔 + 随机抖动，打破恒定请求间隔
+                if (index + 1 < chapters.size) {
+                    val jitter = if (jitterMs > 0) Random.nextLong(jitterMs.toLong() + 1) else 0L
+                    val wait = intervalMs.toLong() + jitter
+                    delay(wait)
+                    ensureActive()
+                    // 每 N 章长休息，模拟真人停顿：只按实际加载章数计，已缓存跳过的章节不算
+                    if (restChapters > 0 && loadedCount % restChapters == 0) {
+                        Log.i("$TAG 批量缓存休息 ${restMs}ms（本次已加载 $loadedCount 章）")
+                        delay(restMs.toLong())
+                        ensureActive()
+                    }
+                }
             }
-            Log.i("$TAG 批量缓存完成：$total 章")
+            Log.i("$TAG 批量缓存完成：$total 章，失败 $failed 章")
         }
     }
 

@@ -177,11 +177,6 @@ class AppConfig(val name: String) :
     val autoCheckUpdate by lazy { boolLivedata("autoCheckUpdate", true) }
 
     /**
-     * 是否默认使用阅读模式打开网页书籍
-     */
-    val autoBrowserReadMode by lazy { boolLivedata("autoBrowserReadMode", true) }
-
-    /**
      * 浏览器阅读模式磁盘缓存大小（单位 MB），默认 50MB
      */
     var browserReadModeCacheSizeMB by intPref("browserReadModeCacheSizeMB", 50)
@@ -200,6 +195,26 @@ class AppConfig(val name: String) :
 
     /** 浏览器搜索引擎下标：0百度 1必应 2谷歌 3搜狗 4 360 5神马 */
     var webSearchEngine by intPref("webSearchEngine", 0)
+
+    // ==================== 离线缓存拟人节奏 ====================
+
+    /** 章节基础间隔（毫秒） */
+    var cacheIntervalMs by intPref("cacheIntervalMs", 800)
+
+    /** 章节间隔随机抖动上限（毫秒），实际间隔 = 基础间隔 + 0~抖动上限随机值 */
+    var cacheJitterMs by intPref("cacheJitterMs", 1200)
+
+    /** 每缓存 N 章休息一次，0 表示不休息 */
+    var cacheRestChapters by intPref("cacheRestChapters", 20)
+
+    /** 每次休息时长（毫秒） */
+    var cacheRestMs by intPref("cacheRestMs", 5000)
+
+    /** 人机验证通过后的冷却时间（毫秒），冷却期内暂停批量缓存 */
+    var cacheVerifyCooldownMs by intPref("cacheVerifyCooldownMs", 30000)
+
+    /** 后台 WebView 是否拦截图片资源（减少请求、降低风控触发概率） */
+    var cacheBlockImages by boolPref("cacheBlockImages", true)
 
     /** 阅读器顶部显示 CPU/内存信息 */
     val showCpuMemInfo by lazy { boolLivedata("showCpuMemInfo", true) }
