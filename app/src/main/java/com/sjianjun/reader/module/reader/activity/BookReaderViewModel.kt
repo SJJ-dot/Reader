@@ -1,5 +1,6 @@
 package com.sjianjun.reader.module.reader.activity
 
+import android.app.Dialog
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,6 +12,7 @@ import com.sjianjun.reader.bean.Chapter
 import com.sjianjun.reader.bean.ReadingRecord
 import com.sjianjun.reader.repository.BookUseCase
 import com.sjianjun.reader.repository.DbFactory
+import com.sjianjun.reader.tts.v2.load.CacheProgress
 import com.sjianjun.reader.tts.v2.load.NovelChapterLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,6 +26,14 @@ class BookReaderViewModel : ViewModel() {
     val book = MutableLiveData<Book?>()
     val chapterList = MutableLiveData<List<Chapter>>()
     val chapterCache = MutableLiveData<Boolean>()
+    /** 批量缓存进度；null 表示当前无缓存任务 */
+    val cacheProgress = MutableLiveData<CacheProgress?>()
+    /** 本次批量缓存的章节数上限（<=0 表示剩余全部），由缓存弹窗传入 */
+    var cacheChapterLimit: Int = 0
+    /** 缓存进度弹窗是否正在显示（用于返回键/触摸拦截优先关闭弹窗，避免误退阅读页） */
+    var cacheProgressDialogShowing: Boolean = false
+    /** 缓存进度弹窗实例，供 Activity 返回键主动关闭 */
+    var cacheProgressDialog: Dialog? = null
     val contentError = MutableLiveData<Boolean>()
 
     private val bookDao get() = DbFactory.db.bookDao()

@@ -22,6 +22,23 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 
+/** 批量缓存进度快照（在 IO 线程产生，UI 侧自行切主线程） */
+data class CacheProgress(
+    val done: Int,
+    val total: Int,
+    val failed: Int,
+    /** 当前正在加载的章节标题，null 表示此刻未在加载（已缓存跳过/等待间隔） */
+    val currentTitle: String?,
+    /** 本次新加载成功的章节标题 */
+    val loadedTitles: List<String>,
+    /** 已经缓存过、本次直接跳过的章节标题 */
+    val skippedTitles: List<String>,
+    /** 本次加载失败的章节标题 */
+    val failedTitles: List<String>,
+    /** 还未处理的章节标题 */
+    val pendingTitles: List<String>,
+)
+
 /**
  * 章节加载的底层能力（默认真实实现 [BookChapterBackend]）。
  *
@@ -152,18 +169,20 @@ class NovelChapterLoader(
     }
 
     /**
-     * 批量缓存：从 [fromIndex] 到章节列表末尾，逐章加载整章。
+     * 批量缓存：从 [fromIndex] 开始，最多缓存 [limit] 章（limit<=0 表示到末尾）。
      *
-     * 返回的 Job 可取消（对应用户再次点击"缓存章节"）；[onProgress] 回调 (已完成, 总数, 失败数)，
+     * 返回的 Job 可取消（对应用户点击"停止缓存"）；[onProgress] 回调 [CacheProgress] 快照，
      * 在 IO 线程回调，UI 侧自行切主线程。已缓存章节直接跳过，不计入失败数。
      */
     fun cacheBatch(
         chapters: List<Chapter>,
         fromIndex: Int,
-        onProgress: (done: Int, total: Int, failed: Int) -> Unit = { _, _, _ -> },
+        limit: Int = 0,
+        onProgress: (CacheProgress) -> Unit = {},
     ): Job {
         val start = fromIndex.coerceIn(0, chapters.size)
-        val total = chapters.size - start
+        val end = if (limit > 0) (start + limit).coerceAtMost(chapters.size) else chapters.size
+        val total = end - start
         // 配置在启动时读取一次：缓存过程中用户改配置不影响本次任务（弹窗已在开始前保存）
         val intervalMs = globalConfig.cacheIntervalMs.coerceAtLeast(0)
         val jitterMs = globalConfig.cacheJitterMs.coerceAtLeast(0)
@@ -181,19 +200,38 @@ class NovelChapterLoader(
                     .filter { it.validCount > 0 && it.errorCount == 0 }
                     .mapTo(HashSet()) { it.chapterUrl }
             }
+            val loadedTitles = ArrayList<String>()
+            val skippedTitles = ArrayList<String>()
+            val failedTitles = ArrayList<String>()
             var done = 0
             var failed = 0
             var loadedCount = 0
-            onProgress(done, total, failed)
-            for (index in start until chapters.size) {
+            // 最近处理完的章节标题：加载间隙（current=null）时继续显示它，不显示「—」
+            var lastTitle: String? = null
+            fun progress(current: String?, pendingFrom: Int) = CacheProgress(
+                done = done,
+                total = total,
+                failed = failed,
+                currentTitle = current ?: lastTitle,
+                loadedTitles = loadedTitles.toList(),
+                skippedTitles = skippedTitles.toList(),
+                failedTitles = failedTitles.toList(),
+                pendingTitles = chapters.subList(pendingFrom.coerceAtMost(end), end).map { it.title.orEmpty() },
+            )
+            onProgress(progress(null, start))
+            for (index in start until end) {
                 ensureActive()
                 val chapter = chapters[index]
                 if (chapter.url in cachedUrls) {
                     // 已缓存：只推进进度，不加载、不等待拟人间隔
                     done++
-                    onProgress(done, total, failed)
+                    skippedTitles.add(chapter.title.orEmpty())
+                    lastTitle = chapter.title
+                    onProgress(progress(null, index + 1))
                     continue
                 }
+                // 进度：标记当前正在加载的章节
+                onProgress(progress(chapter.title, index))
                 // 人机验证冷却：仅「再次验证」才冷却；站点首次验证后立刻继续抓取
                 if (cooldownMs > 0) {
                     val remaining = VerificationCooldown.remainingCooldownMs(
@@ -207,12 +245,16 @@ class NovelChapterLoader(
                     }
                 }
                 val success = loadWholeChapter(chapter, foreground = false)
-                if (!success) failed++
+                if (success) loadedTitles.add(chapter.title.orEmpty()) else {
+                    failed++
+                    failedTitles.add(chapter.title.orEmpty())
+                }
                 done++
                 loadedCount++
-                onProgress(done, total, failed)
+                lastTitle = chapter.title
+                onProgress(progress(null, index + 1))
                 // 拟人节奏：基础间隔 + 随机抖动，打破恒定请求间隔
-                if (index + 1 < chapters.size) {
+                if (index + 1 < end) {
                     val jitter = if (jitterMs > 0) Random.nextLong(jitterMs.toLong() + 1) else 0L
                     val wait = intervalMs.toLong() + jitter
                     delay(wait)

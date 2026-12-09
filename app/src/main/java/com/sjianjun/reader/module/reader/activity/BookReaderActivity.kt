@@ -218,6 +218,12 @@ class BookReaderActivity : BaseActivity() {
 
     fun initBackPressed() {
         setOnBackPressed {
+            // 缓存进度弹窗显示时，返回键只关闭弹窗，避免误退阅读页/回书架
+            if (viewModel.cacheProgressDialogShowing) {
+                viewModel.cacheProgressDialog?.dismiss()
+                viewModel.cacheProgressDialogShowing = false
+                return@setOnBackPressed true
+            }
             val fragment = getSettingFragment()
             when {
                 binding?.drawerLayout!!.isDrawerOpen(GravityCompat.END) -> {
@@ -317,10 +323,18 @@ class BookReaderActivity : BaseActivity() {
             }
         }
 
+        // 停止缓存：无论任务是否在跑都只取消，绝不启动新任务
+        observe<String>(EventKey.CHAPTER_LIST_CACHE_STOP) {
+            chapterCacheJob?.cancel()
+            viewModel.chapterCache.postValue(false)
+            viewModel.cacheProgress.postValue(null)
+            toast("已取消章节缓存")
+        }
         observe<String>(EventKey.CHAPTER_LIST_CAHE) {
             if (chapterCacheJob?.isActive == true) {
                 chapterCacheJob?.cancel()
                 viewModel.chapterCache.postValue(false)
+                viewModel.cacheProgress.postValue(null)
                 toast("已取消章节缓存")
                 return@observe
             }
@@ -329,12 +343,20 @@ class BookReaderActivity : BaseActivity() {
             val start = max(0, mPageLoader?.chapterPos ?: 0)
             viewModel.chapterCache.postValue(true)
             toast("章节缓存：开始")
-            chapterCacheJob = NovelChapterLoader.instance.cacheBatch(chapterList, start) { done, total, failed ->
-                if (done >= total) {
+            chapterCacheJob = NovelChapterLoader.instance.cacheBatch(
+                chapterList,
+                start,
+                viewModel.cacheChapterLimit,
+            ) { progress ->
+                viewModel.cacheProgress.postValue(progress)
+                if (progress.done >= progress.total && progress.total > 0) {
                     runOnUiThread {
                         if (viewModel.chapterCache.value == true) {
                             viewModel.chapterCache.postValue(false)
-                            toast(if (failed > 0) "章节缓存：完成，$failed 章失败" else "章节缓存：完成")
+                            toast(
+                                if (progress.failed > 0) "章节缓存：完成，${progress.failed} 章失败"
+                                else "章节缓存：完成"
+                            )
                         }
                     }
                 }
@@ -500,6 +522,8 @@ class BookReaderActivity : BaseActivity() {
                     MotionEvent.ACTION_DOWN -> rememberTurnStart()
                     MotionEvent.ACTION_UP -> checkUserTurnedPage()
                 }
+                // 缓存进度弹窗显示时，不处理阅读页触摸，避免事件穿透隐藏设置面板
+                if (viewModel.cacheProgressDialogShowing) return true
                 //隐藏设置对话框
                 return getSettingFragment()?.let {
                     if (it.isVisible && event?.action == MotionEvent.ACTION_UP) {

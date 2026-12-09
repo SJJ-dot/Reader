@@ -216,6 +216,9 @@ class AppConfig(val name: String) :
     /** 后台 WebView 是否拦截图片资源（减少请求、降低风控触发概率） */
     var cacheBlockImages by boolPref("cacheBlockImages", true)
 
+    /** 上次选择的批量缓存章节数，下次作为默认值 */
+    var cacheChapterCount by intPref("cacheChapterCount", 50)
+
     /** 阅读器顶部显示 CPU/内存信息 */
     val showCpuMemInfo by lazy { boolLivedata("showCpuMemInfo", true) }
 }

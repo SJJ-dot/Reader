@@ -46,6 +46,7 @@ import com.sjianjun.reader.bean.FontInfo
 import com.sjianjun.reader.databinding.ItemFontBinding
 import com.sjianjun.reader.databinding.ItemReaderSettingPopupActionBinding
 import com.sjianjun.reader.databinding.ItemReaderSettingPopupDetailBinding
+import com.sjianjun.reader.tts.v2.load.CacheProgress
 import com.sjianjun.reader.tts.TtsPlaybackController
 import com.sjianjun.reader.tts.TtsPlaybackMode
 import com.sjianjun.reader.tts.TtsPlaybackState
@@ -71,6 +72,7 @@ import com.sjianjun.reader.view.click
 import de.hdodenhof.circleimageview.CircleImageView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.max
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import sjj.alog.Log
 import sjj.novel.view.reader.page.CustomPageStyle
@@ -372,9 +374,10 @@ class BookReaderSettingFragment : BaseFragment() {
         binding?.cacheChapter?.click(10) {
             val isCaching = readerViewModel.chapterCache.value == true
             if (isCaching) {
-                EventBus.post(EventKey.CHAPTER_LIST_CAHE)
+                showCacheProgressDialog()
             } else {
-                showCacheConfigDialog {
+                showCacheConfigDialog { limit ->
+                    readerViewModel.cacheChapterLimit = limit
                     EventBus.post(EventKey.CHAPTER_LIST_CAHE)
                 }
             }
@@ -386,13 +389,88 @@ class BookReaderSettingFragment : BaseFragment() {
         }
     }
 
-    /** 下载前弹出拟人配置，确认后保存配置并开始缓存；下次打开自动带入上次配置 */
-    private fun showCacheConfigDialog(onStart: () -> Unit) {
+    /** 缓存进行中：展示进度、已缓存/待缓存章节，并可选择停止 */
+    private fun showCacheProgressDialog() {
         val context = requireContext()
         val density = context.resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         val textColor = R.color.dn_text_color_black.color(context)
         val secondaryColor = R.color.dn_text_color_black_secondary.color(context)
+        val accentColor = R.color.dn_color_primary.color(context)
+
+        val summary = TextView(context).apply {
+            textSize = 15f
+            setTextColor(textColor)
+            setPadding(0, 0, 0, dp(4))
+        }
+        val detail = TextView(context).apply {
+            textSize = 13f
+            setTextColor(secondaryColor)
+        }
+        val container = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(8))
+            addView(summary)
+            addView(detail)
+        }
+
+        fun render(p: CacheProgress?) {
+            if (p == null) {
+                summary.text = "缓存进度：准备中…"
+                detail.text = ""
+                return
+            }
+            summary.text = "缓存进度：${p.done}/${p.total}（失败 ${p.failed}）\n正在加载：${p.currentTitle ?: "—"}"
+            detail.text = "已缓存：${p.skippedTitles.size + p.loadedTitles.size} 章　待缓存：${p.pendingTitles.size} 章"
+        }
+        render(readerViewModel.cacheProgress.value)
+
+        val progressObserver = Observer<CacheProgress?> { render(it) }
+        readerViewModel.cacheProgress.observe(viewLifecycleOwner, progressObserver)
+
+        // 缓存状态变化时实时更新按钮：缓存中=「停止缓存/关闭」，完成=「知道了」(隐藏关闭)
+        var dialogRef: androidx.appcompat.app.AlertDialog? = null
+        fun updateButtons(caching: Boolean) {
+            val d = dialogRef ?: return
+            d.getButton(AlertDialog.BUTTON_POSITIVE)?.text = if (caching) "停止缓存" else "知道了"
+            d.getButton(AlertDialog.BUTTON_NEGATIVE)?.isVisible = caching
+        }
+        val cacheStateObserver = Observer<Boolean?> { updateButtons(it == true) }
+
+        val dialog = MaterialAlertDialogBuilder(context)
+            .setTitle("章节缓存进度")
+            .setView(container)
+            .setPositiveButton("知道了") { _, _ ->
+                // 点击时按实时状态判断：仍在缓存才发停止事件（只取消，不重启）
+                if (readerViewModel.chapterCache.value == true) {
+                    EventBus.post(EventKey.CHAPTER_LIST_CACHE_STOP)
+                }
+            }
+            .setNegativeButton("关闭", null)
+            .setCancelable(false)
+            .setOnDismissListener {
+                runCatching { readerViewModel.cacheProgress.removeObserver(progressObserver) }
+                runCatching { readerViewModel.chapterCache.removeObserver(cacheStateObserver) }
+                readerViewModel.cacheProgressDialogShowing = false
+                readerViewModel.cacheProgressDialog = null
+            }
+            .show()
+        dialogRef = dialog
+        dialog.setCanceledOnTouchOutside(false)
+        readerViewModel.cacheProgressDialogShowing = true
+        readerViewModel.cacheProgressDialog = dialog
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accentColor)
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(accentColor)
+        readerViewModel.chapterCache.observe(viewLifecycleOwner, cacheStateObserver)
+        updateButtons(readerViewModel.chapterCache.value == true)
+    }
+
+    /** 下载前弹出拟人配置，确认后保存配置并开始缓存；下次打开自动带入上次配置 */
+    private fun showCacheConfigDialog(onStart: (limit: Int) -> Unit) {
+        val context = requireContext()
+        val density = context.resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val textColor = R.color.dn_text_color_black.color(context)
         val accentColor = R.color.dn_color_primary.color(context)
         val boxBgColor = R.color.dn_background_card.color(context)
 
@@ -400,15 +478,6 @@ class BookReaderSettingFragment : BaseFragment() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(8), dp(16), dp(4))
         }
-        container.addView(TextView(context).apply {
-            text = "间隔/抖动为毫秒，休息/冷却为秒；点数值可直接输入"
-            textSize = 13f
-            setTextColor(secondaryColor)
-        }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { bottomMargin = dp(10) })
-
         fun stepperButton(text: String, onClick: () -> Unit) = TextView(context).apply {
             this.text = text
             textSize = 14f
@@ -421,6 +490,43 @@ class BookReaderSettingFragment : BaseFragment() {
             }
             setOnClickListener { onClick() }
         }
+
+        // 缓存章节数：默认上次选择，每次 ±50，最小 50（剩余不足 50 则为剩余数），上限剩余章节数
+        val chapterCount = readerViewModel.chapterList.value?.size ?: 0
+        val currentIndex = max(0, pageLoader.chapterPos)
+        val remainingChapters = (chapterCount - currentIndex).coerceAtLeast(1)
+        val minCount = minOf(50, remainingChapters)
+        var selectedCount = globalConfig.cacheChapterCount.coerceIn(minCount, remainingChapters)
+
+        val countRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        countRow.addView(TextView(context).apply {
+            text = "缓存章节数(章)"
+            textSize = 14f
+            setTextColor(textColor)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val countValue = TextView(context).apply {
+            text = selectedCount.toString()
+            textSize = 14f
+            setTextColor(textColor)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        countRow.addView(stepperButton("-50") {
+            selectedCount = (selectedCount - 50).coerceIn(minCount, remainingChapters)
+            countValue.text = selectedCount.toString()
+        }, LinearLayout.LayoutParams(dp(52), dp(30)))
+        countRow.addView(countValue, LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT))
+        countRow.addView(stepperButton("+50") {
+            selectedCount = (selectedCount + 50).coerceIn(minCount, remainingChapters)
+            countValue.text = selectedCount.toString()
+        }, LinearLayout.LayoutParams(dp(52), dp(30)))
+        container.addView(countRow, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(8) })
 
         /** 与阅读器设置一致的「− 数值 +」步进行；数值可直接点击输入 */
         fun addStepperRow(
@@ -464,8 +570,8 @@ class BookReaderSettingFragment : BaseFragment() {
             return valueEdit
         }
 
-        val etInterval = addStepperRow("章节间隔", globalConfig.cacheIntervalMs, 100, 0, 60_000)
-        val etJitter = addStepperRow("随机抖动", globalConfig.cacheJitterMs, 100, 0, 60_000)
+        val etInterval = addStepperRow("章节间隔(毫秒)", globalConfig.cacheIntervalMs, 100, 0, 60_000)
+        val etJitter = addStepperRow("随机抖动(毫秒)", globalConfig.cacheJitterMs, 100, 0, 60_000)
         val etRestChapters = addStepperRow("休息间隔(章)", globalConfig.cacheRestChapters, 1, 0, 1000)
         val etRestSeconds = addStepperRow("休息时长(秒)", globalConfig.cacheRestMs / 1000, 1, 0, 600)
         val etCooldownSeconds = addStepperRow("验证冷却(秒)", globalConfig.cacheVerifyCooldownMs / 1000, 5, 0, 3600)
@@ -483,7 +589,8 @@ class BookReaderSettingFragment : BaseFragment() {
                 globalConfig.cacheRestChapters = readInt(etRestChapters, 20, 0, 1000)
                 globalConfig.cacheRestMs = readSeconds(etRestSeconds, 5, 0, 600)
                 globalConfig.cacheVerifyCooldownMs = readSeconds(etCooldownSeconds, 30, 0, 3600)
-                onStart()
+                globalConfig.cacheChapterCount = selectedCount
+                onStart(selectedCount)
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

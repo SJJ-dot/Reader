@@ -13,6 +13,9 @@ object EventKey {
     /** 阅读页开始缓存章节 */
     val CHAPTER_LIST_CAHE = "CHAPTER_LIST_CACHE"
 
+    /** 阅读页停止缓存章节（与「开始」区分，避免缓存已完成时点停止却重启任务） */
+    val CHAPTER_LIST_CACHE_STOP = "CHAPTER_LIST_CACHE_STOP"
+
     /** 阅读页tts开始语音阅读 */
     val CHAPTER_SPEAK = "CHAPTER_SPEAK"
 
