@@ -32,6 +32,22 @@ interface ChapterContentDao {
     )
     suspend fun getChapterCacheStatus(bookId: String): List<ChapterCacheStatus>
 
+    /**
+     * 已缓存章节状态（含章节链接）随 ChapterContent 表变化自动推送。
+     * 供阅读页统计「从当前章开始往后连续已缓存的章数」，遇到未缓存章即停止。
+     */
+    @Query(
+        """
+        select chapterUrl,
+               sum(case when contentError = 0 then 1 else 0 end) as validCount,
+               sum(case when contentError = 1 then 1 else 0 end) as errorCount
+        from ChapterContent
+        where bookId = :bookId
+        group by chapterUrl
+        """
+    )
+    fun observeChapterCacheStatus(bookId: String): Flow<List<ChapterCacheStatus>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(chapterContent: ChapterContent): Long
 

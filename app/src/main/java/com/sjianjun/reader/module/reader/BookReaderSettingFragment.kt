@@ -387,6 +387,20 @@ class BookReaderSettingFragment : BaseFragment() {
             val normal = R.color.dn_text_color_black.color(requireContext())
             binding?.cacheChapter?.imageTintList = ColorStateList.valueOf(if (it == true) accent else normal)
         }
+        readerViewModel.cachedRangeChanged.observe(viewLifecycleOwner) { refreshCacheBadge() }
+    }
+
+    /** 缓存图标圆环进度：从下一章起连续已缓存章数 / 剩余未读章数 */
+    private fun refreshCacheBadge() {
+        val total = pageLoader.chapterCategory?.size ?: 0
+        val pos = pageLoader.chapterPos
+        val cached = readerViewModel.cachedCountFrom(pos)
+        val remaining = (total - pos - 1).coerceAtLeast(0)
+        binding?.cacheChapterProgress?.apply {
+            max = 100
+            progress = if (remaining > 0) (cached * 100 / remaining).coerceIn(0, 100) else 0
+            isVisible = remaining > 0
+        }
     }
 
     /** 缓存进行中：展示进度、已缓存/待缓存章节，并可选择停止 */
@@ -706,6 +720,7 @@ class BookReaderSettingFragment : BaseFragment() {
     fun refreshChapterProgress() {
         binding?.chapterProgress?.max = pageLoader?.chapterCategory?.size ?: 0
         binding?.chapterProgress?.progress = (pageLoader?.chapterPos ?: 0) + 1
+        refreshCacheBadge()
     }
 
     private fun initChapterList() {

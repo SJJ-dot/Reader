@@ -147,6 +147,11 @@ abstract class PageLoader : ViewModel() {
             Log.i("chapterPos:$field")
         }
 
+    /**
+     * 从当前章的下一章开始往后连续已缓存章节数提供者：参数是 chapterPos，由阅读页 Activity 注入。
+     */
+    var cachedCountProvider: ((Int) -> Int)? = null
+
 
     //上一章的记录
     private var mLastChapterPos = 0
@@ -549,20 +554,20 @@ abstract class PageLoader : ViewModel() {
     private fun drawCpuInfo(bitmap: Bitmap) {
         val canvas = Canvas(bitmap)
         val tipPaint = mTipPaint!!
-        // CPU + 内存：CPU：55 内存300MB
-        val infoText = "CPU:${PerformanceMonitor.cpu}-内存:${PerformanceMonitor.memMb}M"
-        val infoWidth = tipPaint.measureText(infoText)
-        val infoX = mDisplayParams.contentRight - infoWidth
+        // CPU + 内存 + 从下一章起连续已缓存章数：CPU:0-内存:84M 190
+        val cached = cachedCountProvider?.invoke(chapterPos) ?: 0
+        val cpuText = "CPU:${PerformanceMonitor.cpu}-内存:${PerformanceMonitor.memMb}M  $cached"
         val infoY = mDisplayParams.insetTop + lineAdvance(tipPaint)
-        // 擦除旧文字区域
-        val eraseLeft = infoX.toInt() - 20.dp2Px
+        // 擦除整行（从左侧开始，避免新文字比旧文字长时残留）
+        val eraseLeft = mDisplayParams.contentLeft.toInt()
         val eraseTop = (infoY - lineAdvance(tipPaint)).toInt() - 5
         val eraseRight = mDisplayParams.contentRight.toInt() + 5
         val eraseBottom = (infoY + 5).toInt()
         canvas.withClip(eraseLeft, eraseTop, eraseRight, eraseBottom) {
             mBackground?.draw(this)
         }
-        canvas.drawText(infoText, infoX, infoY, tipPaint)
+        val cpuWidth = tipPaint.measureText(cpuText)
+        canvas.drawText(cpuText, mDisplayParams.contentRight - cpuWidth, infoY, tipPaint)
     }
 
     private fun drawBackground(bitmap: Bitmap) {

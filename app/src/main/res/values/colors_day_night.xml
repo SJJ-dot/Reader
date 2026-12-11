@@ -15,6 +15,8 @@
     <color name="dn_color_primary">@color/colorPrimary</color>
     <!--阅读器-->
     <color name="dn_reader_chapter_title_text_color">#d9000000</color>
+    <!--缓存图标圆环轨道：与章节进度条一致的浅灰（带透明度）-->
+    <color name="dn_cache_progress_track">#1F000000</color>
     <!--  书城  -->
 
     <color name="dn_pop_error_background">@color/mdr_white</color>

@@ -28,6 +28,8 @@ class BookReaderViewModel : ViewModel() {
     val chapterCache = MutableLiveData<Boolean>()
     /** 批量缓存进度；null 表示当前无缓存任务 */
     val cacheProgress = MutableLiveData<CacheProgress?>()
+    /** 本地缓存状态变化信号：触发阅读页顶部状态行重绘 */
+    val cachedRangeChanged = MutableLiveData<Unit>()
     /** 本次批量缓存的章节数上限（<=0 表示剩余全部），由缓存弹窗传入 */
     var cacheChapterLimit: Int = 0
     /** 缓存进度弹窗是否正在显示（用于返回键/触摸拦截优先关闭弹窗，避免误退阅读页） */
@@ -44,6 +46,11 @@ class BookReaderViewModel : ViewModel() {
 
     /** 章节列表跟随 DB 的收集任务：重新 init（换书/换源）时取消上一个，避免叠加多个收集器 */
     private var chapterListCollectJob: Job? = null
+    /** 已缓存章节状态收集任务：换书/换源时取消上一个 */
+    private var cachedCountCollectJob: Job? = null
+    /** 已缓存章节的链接集合，随内容表变化更新（IO 线程写、主线程读） */
+    @Volatile
+    private var cachedUrls: Set<String> = emptySet()
 
     suspend fun init(bookId: String): Book? = withIo {
         val book = bookDao.getBookById(bookId) ?: return@withIo null
@@ -66,6 +73,16 @@ class BookReaderViewModel : ViewModel() {
                     this@BookReaderViewModel.chapterList.value = list
                     this@BookReaderViewModel.book.value?.chapterList = list
                 }
+            }
+        }
+        // 本地已缓存章节链接跟随内容表：阅读加载/批量缓存写入后自动刷新顶部显示
+        cachedCountCollectJob?.cancel()
+        cachedCountCollectJob = viewModelScope.launch(Dispatchers.IO) {
+            chapterContentDao.observeChapterCacheStatus(book.id).collect { statuses ->
+                cachedUrls = statuses
+                    .filter { it.validCount > 0 && it.errorCount == 0 }
+                    .mapTo(HashSet()) { it.chapterUrl }
+                withMain { cachedRangeChanged.value = Unit }
             }
         }
         return@withIo book
@@ -118,5 +135,20 @@ class BookReaderViewModel : ViewModel() {
     suspend fun getChapterContent(chapter: Chapter?, force: Int = 0): Boolean {
         chapter ?: return false
         return NovelChapterLoader.instance.loadChapter(chapter, force)
+    }
+
+    /**
+     * 从当前章的下一章开始往后连续已缓存的章数（不含当前章），遇到第一章未缓存即停止。
+     * 例如当前章 101、102~109 已缓存而 110 未缓存，返回 8。
+     */
+    fun cachedCountFrom(startIndex: Int): Int {
+        val chapters = chapterList.value ?: return 0
+        val urls = cachedUrls
+        if (urls.isEmpty()) return 0
+        var count = 0
+        for (i in (startIndex + 1) until chapters.size) {
+            if (chapters[i].url in urls) count++ else break
+        }
+        return count
     }
 }

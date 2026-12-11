@@ -14,6 +14,8 @@
     <color name="dn_color_primary">#550F9D58</color>
     <!--阅读器-->
     <color name="dn_reader_chapter_title_text_color">#80ffffff</color>
+    <!--缓存图标圆环轨道：暗色模式下用浅灰-->
+    <color name="dn_cache_progress_track">#33ffffff</color>
     <!--  书城  -->
 
     <color name="dn_pop_error_background">?attr/colorSurface</color>

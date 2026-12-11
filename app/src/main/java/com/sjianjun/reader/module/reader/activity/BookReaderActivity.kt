@@ -652,6 +652,13 @@ class BookReaderActivity : BaseActivity() {
     }
 
     private fun initView() {
+        // 缓存数已并入 CPU 行，只需轻量重绘该行
+        mPageLoader?.cachedCountProvider = { pos -> viewModel.cachedCountFrom(pos) }
+        viewModel.cachedRangeChanged.observe(this) {
+            if (globalConfig.showCpuMemInfo.value == true) {
+                binding?.pageView?.drawCurPage(true)
+            }
+        }
         viewModel.book.observe(this) { book ->
             book ?: return@observe
             Log.i("设置章节列表 ChapterListFragment")

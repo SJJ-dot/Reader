@@ -732,6 +732,7 @@
                 android:layout_height="wrap_content"
                 android:paddingTop="16dp"
                 android:paddingBottom="16dp"
+                android:progressDrawable="@drawable/chapter_progress_bar"
                 app:layout_constraintBottom_toBottomOf="@+id/chapter_last"
                 app:layout_constraintEnd_toStartOf="@+id/chapter_next"
                 app:layout_constraintStart_toEndOf="@+id/chapter_last"
@@ -795,17 +796,36 @@
             android:src="@mipmap/ic_flag_error"
             app:tint="@color/dn_text_color_black" />
 
-        <ImageButton
-            android:id="@+id/cache_chapter"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="40dp"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackground"
-            android:contentDescription="缓存章节"
-            android:padding="9dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_download_24"
-            app:tint="@color/dn_text_color_black" />
+            android:layout_weight="1">
+
+            <ImageButton
+                android:id="@+id/cache_chapter"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_gravity="center"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="缓存章节"
+                android:padding="7dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_download_24"
+                app:tint="@color/dn_text_color_black" />
+
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:id="@+id/cache_chapter_progress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:clickable="false"
+                android:focusable="false"
+                app:indicatorColor="@color/dn_colorAccent"
+                app:indicatorSize="32dp"
+                app:trackColor="@color/dn_cache_progress_track"
+                app:trackThickness="3dp" />
+
+        </FrameLayout>
 
         <ImageButton
             android:id="@+id/settings"
