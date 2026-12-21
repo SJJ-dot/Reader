@@ -56,6 +56,19 @@ class MyWebView @JvmOverloads constructor(
     var isDestroyed = false
         private set
 
+    /** 页面滚动回调：(scrollX, scrollY, oldScrollX, oldScrollY)，供外层绘制竖直滚动条 */
+    var onScrollCallback: ((Int, Int, Int, Int) -> Unit)? = null
+
+    override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
+        super.onScrollChanged(l, t, oldl, oldt)
+        onScrollCallback?.invoke(l, t, oldl, oldt)
+    }
+
+    /** 对外暴露 WebView 的滚动范围/可视高度/当前偏移（系统方法为 protected） */
+    fun verticalScrollRange(): Int = computeVerticalScrollRange()
+    fun verticalScrollExtent(): Int = computeVerticalScrollExtent()
+    fun verticalScrollOffset(): Int = computeVerticalScrollOffset()
+
     override fun onCheckIsTextEditor(): Boolean = true
 
     /**

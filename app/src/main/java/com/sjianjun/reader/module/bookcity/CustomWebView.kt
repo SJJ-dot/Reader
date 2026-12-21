@@ -316,6 +316,7 @@ class CustomWebView @JvmOverloads constructor(
             injected.webChromeClient = createWebChromeClient()
             injected.webViewClient = createWebViewClient()
             attachToolbarAutoHide(injected)
+            attachScrollBar(injected)
             return injected
         }
         return createWebView()
@@ -326,7 +327,40 @@ class CustomWebView @JvmOverloads constructor(
         binding.webViewContainer.addView(wv)
         webView = wv
         attachToolbarAutoHide(wv)
+        attachScrollBar(wv)
         return wv
+    }
+
+    /**
+     * 竖直滚动条：由 WebView 的滚动量驱动，滑块位置/高度反映当前阅读位置。
+     * 页面无滚动或加载中时隐藏，避免误导。
+     */
+    private fun attachScrollBar(wv: MyWebView) {
+        // 关闭 WebView 系统自带的竖直滚动条，只保留自定义滚动条，避免两套重叠
+        wv.setVerticalScrollBarEnabled(false)
+        wv.onScrollCallback = { _, _, _, _ -> updateScrollBar(wv) }
+    }
+
+    private fun updateScrollBar(wv: MyWebView) {
+        if (webView !== wv || wv.isDestroyed) return
+        val range = wv.verticalScrollRange()
+        val extent = wv.verticalScrollExtent()
+        val barHeight = binding.scrollBar.height
+        if (range <= extent || extent <= 0 || barHeight <= 0) {
+            binding.scrollThumb.visibility = View.GONE
+            return
+        }
+        val thumbHeight = (barHeight.toFloat() * extent / range).toInt().coerceAtLeast(24)
+        val maxOffset = range - extent
+        val offset = wv.verticalScrollOffset().coerceIn(0, maxOffset)
+        val top = ((barHeight - thumbHeight).toFloat() * offset / maxOffset).toInt()
+        binding.scrollThumb.apply {
+            layoutParams = (layoutParams as FrameLayout.LayoutParams).apply {
+                height = thumbHeight
+                topMargin = top
+            }
+            visibility = View.VISIBLE
+        }
     }
 
     /**
@@ -495,11 +529,20 @@ class CustomWebView @JvmOverloads constructor(
 
     /** 按"工具栏当前露出的高度"设置页面底部留白（拖动时连续更新） */
     private fun setContentInsetForToolbarPx(px: Int) {
+        val target = px.coerceIn(0, toolbarHeightPx().toInt())
         // 直接给 WebView 容器设 paddingBottom，让页面底部为工具栏让位
         val container = binding.webViewContainer
-        val target = px.coerceIn(0, toolbarHeightPx().toInt())
-        if (container.paddingBottom == target) return
-        container.setPadding(container.paddingLeft, container.paddingTop, container.paddingRight, target)
+        if (container.paddingBottom != target) {
+            container.setPadding(container.paddingLeft, container.paddingTop, container.paddingRight, target)
+        }
+        // 滚动条底部同步上移，避免工具栏弹出时遮挡滑块
+        val scrollBar = binding.scrollBar
+        val lp = scrollBar.layoutParams as ViewGroup.MarginLayoutParams
+        if (lp.bottomMargin != target) {
+            lp.bottomMargin = target
+            scrollBar.layoutParams = lp
+            scrollBar.post { webView?.let { updateScrollBar(it) } }
+        }
     }
 
     private fun toolbarHeightPx(): Float {
@@ -1285,6 +1328,10 @@ class CustomWebView @JvmOverloads constructor(
             tabHost.persistTabs()
             binding.tabs.text = tabHost.tabCount.toString()
             updateForwardButton()
+            // 页面渲染完成后刷新滚动条（首次加载/跳转后位置归零）
+            if (wv != null) {
+                wv.post { updateScrollBar(wv) }
+            }
 
             Log.i("onPageFinished ${webView?.currentHost} title:${webView?.title}")
             webView?.url?.let { url ->

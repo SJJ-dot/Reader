@@ -12,6 +12,26 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- 竖直滚动条：反映网页滚动位置，覆盖在 WebView 右侧 -->
+    <FrameLayout
+        android:id="@+id/scroll_bar"
+        android:layout_width="4dp"
+        android:layout_height="0dp"
+        android:clickable="false"
+        android:focusable="false"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <View
+            android:id="@+id/scroll_thumb"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_gravity="top"
+            android:background="@color/dn_colorAccent"
+            android:visibility="gone" />
+    </FrameLayout>
+
     <androidx.core.widget.ContentLoadingProgressBar
         android:id="@+id/search_refresh"
         style="@style/ProgressBar.Horizontal"
