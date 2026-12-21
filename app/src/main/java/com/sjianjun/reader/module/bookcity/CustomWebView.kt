@@ -754,7 +754,7 @@ class CustomWebView @JvmOverloads constructor(
         })
     }
 
-    /** 输入时用历史记录做候选，末尾附一条搜索入口 */
+    /** 输入时用历史记录做候选，末尾附一条搜索/访问入口（按输入是否为网址切换） */
     private fun renderAddressSuggestions(
         b: DialogBrowserAddressBinding,
         dialog: BottomSheetDialog,
@@ -795,12 +795,16 @@ class CustomWebView @JvmOverloads constructor(
                 }
                 container.addView(tv)
             }
-        val searchRow = TextView(context).apply {
-            text = "搜索 " + q
+        // 网址模式显示「访问」入口，搜索词模式才显示「搜索」，避免输入网址时仍提示搜索
+        val goRow = TextView(context).apply {
+            text = if (urlMode) "访问 " + q else "搜索 " + q
             textSize = 13f
             setTextColor(titleColor)
             setPadding(dp(14), dp(10), dp(14), dp(10))
-            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_browser_search, 0, 0, 0)
+            setCompoundDrawablesWithIntrinsicBounds(
+                if (urlMode) R.drawable.ic_browser_globe else R.drawable.ic_browser_search,
+                0, 0, 0,
+            )
             compoundDrawablePadding = dp(8)
             setOnClickListener {
                 loadUrl(resolveAddress(q))
@@ -808,7 +812,7 @@ class CustomWebView @JvmOverloads constructor(
                 dialog.dismiss()
             }
         }
-        container.addView(searchRow)
+        container.addView(goRow)
     }
 
     /** 标签被关闭/回收时删除它的缩略图文件 */
