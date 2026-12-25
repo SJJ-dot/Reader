@@ -12,6 +12,7 @@
         android:layout_height="wrap_content"
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="80dp"
+        android:clipChildren="false"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingTop="8dp"
@@ -20,12 +21,20 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/top_bar">
 
-        <com.google.android.material.card.MaterialCardView
+        <FrameLayout
             android:id="@+id/brightness_auto"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            app:cardBackgroundColor="@color/dn_reader_setting_btn"
-            app:cardCornerRadius="20dp">
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:background="@drawable/bg_reader_card_shadow_round"
+            android:padding="5dp"
+        >
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:cardBackgroundColor="@color/dn_reader_setting_btn"
+                app:cardElevation="0dp"
+                app:cardCornerRadius="20dp">
+
 
             <ImageView
                 android:id="@+id/iv_brightness_auto"
@@ -37,14 +46,23 @@
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_brightness_auto_24"
                 app:tint="@color/dn_text_color_black" />
-        </com.google.android.material.card.MaterialCardView>
+                    </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
 
-        <com.google.android.material.card.MaterialCardView
+        <FrameLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            app:cardBackgroundColor="@color/dn_reader_setting_btn">
+            android:background="@drawable/bg_reader_card_shadow_rect"
+            android:padding="5dp"
+        >
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/dn_reader_setting_btn"
+                app:cardElevation="0dp">
+
 
             <com.sjianjun.reader.view.VerticalSeekBar
                 android:id="@+id/brightness_seek"
@@ -57,14 +75,23 @@
                 android:progressTint="@color/dn_colorAccent"
                 android:splitTrack="false"
                 android:thumbTint="@color/dn_colorAccent" />
-        </com.google.android.material.card.MaterialCardView>
+                    </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
 
-        <com.google.android.material.card.MaterialCardView
+        <FrameLayout
             android:id="@+id/screen_keep_on"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            app:cardBackgroundColor="@color/dn_reader_setting_btn"
-            app:cardCornerRadius="20dp">
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:background="@drawable/bg_reader_card_shadow_round"
+            android:padding="5dp"
+        >
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:cardBackgroundColor="@color/dn_reader_setting_btn"
+                app:cardElevation="0dp"
+                app:cardCornerRadius="20dp">
+
 
             <ImageView
                 android:id="@+id/iv_screen_keep_on"
@@ -76,7 +103,8 @@
                 android:scaleType="fitCenter"
                 android:src="@mipmap/ic_screen_keep_on"
                 app:tint="@color/dn_text_color_black" />
-        </com.google.android.material.card.MaterialCardView>
+                    </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
 
     </LinearLayout>
 
@@ -84,23 +112,32 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/setting_btn_container"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
-        android:layout_marginBottom="16dp"
+        android:layout_height="50dp"
+        android:layout_marginBottom="11dp"
+        android:clipChildren="false"
         app:layout_constraintBottom_toTopOf="@+id/setting_container"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
-        <com.google.android.material.card.MaterialCardView
+        <FrameLayout
             android:id="@+id/chapter_directory"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            app:cardBackgroundColor="@color/dn_reader_setting_btn"
-            app:cardCornerRadius="20dp"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@+id/day_night"
             app:layout_constraintHorizontal_chainStyle="spread"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent">
+            app:layout_constraintTop_toTopOf="parent"
+            android:background="@drawable/bg_reader_card_shadow_round"
+            android:padding="5dp"
+        >
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:cardBackgroundColor="@color/dn_reader_setting_btn"
+                app:cardElevation="0dp"
+                app:cardCornerRadius="20dp">
+
 
             <ImageView
                 android:id="@+id/iv_chapter_directory"
@@ -112,18 +149,27 @@
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_chapter_list"
                 app:tint="@color/dn_text_color_black" />
-        </com.google.android.material.card.MaterialCardView>
+                    </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
 
-        <com.google.android.material.card.MaterialCardView
+        <FrameLayout
             android:id="@+id/day_night"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            app:cardBackgroundColor="@color/dn_reader_setting_btn"
-            app:cardCornerRadius="20dp"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@+id/refresh"
             app:layout_constraintStart_toEndOf="@+id/chapter_directory"
-            app:layout_constraintTop_toTopOf="parent">
+            app:layout_constraintTop_toTopOf="parent"
+            android:background="@drawable/bg_reader_card_shadow_round"
+            android:padding="5dp"
+        >
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:cardBackgroundColor="@color/dn_reader_setting_btn"
+                app:cardElevation="0dp"
+                app:cardCornerRadius="20dp">
+
 
             <ImageView
                 android:id="@+id/iv_day_night"
@@ -135,18 +181,27 @@
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_theme_dark_24px"
                 app:tint="@color/dn_text_color_black" />
-        </com.google.android.material.card.MaterialCardView>
+                    </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
 
-        <com.google.android.material.card.MaterialCardView
+        <FrameLayout
             android:id="@+id/refresh"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            app:cardBackgroundColor="@color/dn_reader_setting_btn"
-            app:cardCornerRadius="20dp"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@+id/screen_rotation"
             app:layout_constraintStart_toEndOf="@+id/day_night"
-            app:layout_constraintTop_toTopOf="parent">
+            app:layout_constraintTop_toTopOf="parent"
+            android:background="@drawable/bg_reader_card_shadow_round"
+            android:padding="5dp"
+        >
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:cardBackgroundColor="@color/dn_reader_setting_btn"
+                app:cardElevation="0dp"
+                app:cardCornerRadius="20dp">
+
 
             <ImageView
                 android:id="@+id/iv_refresh"
@@ -158,18 +213,27 @@
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_refresh_white_24dp"
                 app:tint="@color/dn_text_color_black" />
-        </com.google.android.material.card.MaterialCardView>
+                    </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
 
-        <com.google.android.material.card.MaterialCardView
+        <FrameLayout
             android:id="@+id/screen_rotation"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            app:cardBackgroundColor="@color/dn_reader_setting_btn"
-            app:cardCornerRadius="20dp"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@+id/top_bar_browser"
             app:layout_constraintStart_toEndOf="@+id/refresh"
-            app:layout_constraintTop_toTopOf="parent">
+            app:layout_constraintTop_toTopOf="parent"
+            android:background="@drawable/bg_reader_card_shadow_round"
+            android:padding="5dp"
+        >
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:cardBackgroundColor="@color/dn_reader_setting_btn"
+                app:cardElevation="0dp"
+                app:cardCornerRadius="20dp">
+
 
             <ImageView
                 android:layout_width="match_parent"
@@ -180,18 +244,27 @@
                 android:scaleType="fitCenter"
                 android:src="@mipmap/ic_v2h"
                 app:tint="@color/dn_text_color_black" />
-        </com.google.android.material.card.MaterialCardView>
+                    </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
 
-        <com.google.android.material.card.MaterialCardView
+        <FrameLayout
             android:id="@+id/top_bar_browser"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            app:cardBackgroundColor="@color/dn_reader_setting_btn"
-            app:cardCornerRadius="20dp"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toEndOf="@+id/screen_rotation"
-            app:layout_constraintTop_toTopOf="parent">
+            app:layout_constraintTop_toTopOf="parent"
+            android:background="@drawable/bg_reader_card_shadow_round"
+            android:padding="5dp"
+        >
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:cardBackgroundColor="@color/dn_reader_setting_btn"
+                app:cardElevation="0dp"
+                app:cardCornerRadius="20dp">
+
 
             <ImageView
                 android:layout_width="match_parent"
@@ -202,7 +275,8 @@
                 android:scaleType="fitCenter"
                 android:src="@mipmap/ic_browser"
                 app:tint="@color/dn_text_color_black" />
-        </com.google.android.material.card.MaterialCardView>
+                    </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
 
@@ -850,5 +924,25 @@
             tools:text="阅读模式" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- 顶部菜单下边缘阴影 -->
+    <View
+        android:id="@+id/top_bar_shadow"
+        android:layout_width="0dp"
+        android:layout_height="6dp"
+        android:background="@drawable/bg_reader_menu_shadow_down"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/top_bar" />
+
+    <!-- 底部菜单上边缘阴影 -->
+    <View
+        android:id="@+id/bottom_menu_shadow"
+        android:layout_width="0dp"
+        android:layout_height="6dp"
+        android:background="@drawable/bg_reader_menu_shadow_up"
+        app:layout_constraintBottom_toTopOf="@+id/setting_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

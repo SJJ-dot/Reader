@@ -629,13 +629,13 @@ abstract class PageLoader : ViewModel() {
 
     private fun drawContent(bitmap: Bitmap) {
         val canvas = Canvas(bitmap)
-        if (BuildConfig.DEBUG) {
-            canvas.drawLine(mDisplayParams.contentLeft, 0f, mDisplayParams.contentLeft, mDisplayParams.height.toFloat(), mTitlePaint!!)
-            canvas.drawLine(mDisplayParams.contentRight, 0f, mDisplayParams.contentRight, mDisplayParams.height.toFloat(), mTitlePaint!!)
-
-            canvas.drawLine(0f, mDisplayParams.contentTop, mDisplayParams.width.toFloat(), mDisplayParams.contentTop, mTitlePaint!!)
-            canvas.drawLine(0f, mDisplayParams.contentBottom, mDisplayParams.width.toFloat(), mDisplayParams.contentBottom, mTitlePaint!!)
-        }
+//        if (BuildConfig.DEBUG) {
+//            canvas.drawLine(mDisplayParams.contentLeft, 0f, mDisplayParams.contentLeft, mDisplayParams.height.toFloat(), mTitlePaint!!)
+//            canvas.drawLine(mDisplayParams.contentRight, 0f, mDisplayParams.contentRight, mDisplayParams.height.toFloat(), mTitlePaint!!)
+//
+//            canvas.drawLine(0f, mDisplayParams.contentTop, mDisplayParams.width.toFloat(), mDisplayParams.contentTop, mTitlePaint!!)
+//            canvas.drawLine(0f, mDisplayParams.contentBottom, mDisplayParams.width.toFloat(), mDisplayParams.contentBottom, mTitlePaint!!)
+//        }
         /******绘制内容 */
 //        Log.i("drawContent mStatus:$mStatus mCurPage:${mCurPage?.position} ${mCurPage?.lines?.size}")
         val curPage = mCurPage
@@ -723,18 +723,18 @@ abstract class PageLoader : ViewModel() {
                             val y = line.clusterLeft[ci] + (if (line.isTitle) titleBase else textBase)
                             canvas.drawText(line.txt, s, e, x, y, paint)
 
-                            if (BuildConfig.DEBUG) {
-                                canvas.drawLine(line.left, 0f, line.left, mDisplayParams.height.toFloat(), mTitlePaint!!)
-                                canvas.drawLine(line.right, 0f, line.right, mDisplayParams.height.toFloat(), mTitlePaint!!)
-                            }
+//                            if (BuildConfig.DEBUG) {
+//                                canvas.drawLine(line.left, 0f, line.left, mDisplayParams.height.toFloat(), mTitlePaint!!)
+//                                canvas.drawLine(line.right, 0f, line.right, mDisplayParams.height.toFloat(), mTitlePaint!!)
+//                            }
                         } else {
                             val y = line.top + (if (line.isTitle) titleBase else textBase)
                             canvas.drawText(line.txt, s, e, line.clusterLeft[ci], y, paint)
 
-                            if (BuildConfig.DEBUG) {
-                                canvas.drawLine(0f, line.top, mDisplayParams.width.toFloat(), line.top, mTitlePaint!!)
-                                canvas.drawLine(0f, line.bottom, mDisplayParams.width.toFloat(), line.bottom, mTitlePaint!!)
-                            }
+//                            if (BuildConfig.DEBUG) {
+//                                canvas.drawLine(0f, line.top, mDisplayParams.width.toFloat(), line.top, mTitlePaint!!)
+//                                canvas.drawLine(0f, line.bottom, mDisplayParams.width.toFloat(), line.bottom, mTitlePaint!!)
+//                            }
                         }
                     }
                 } else {

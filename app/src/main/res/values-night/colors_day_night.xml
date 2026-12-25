@@ -5,6 +5,8 @@
     <color name="dn_background_dialog">#262626</color>
     <color name="dn_background_card">#383838</color>
     <color name="dn_reader_setting_btn">#383838</color>
+    <!--阅读器顶栏/底栏边缘阴影-->
+    <color name="dn_reader_menu_shadow">#CC000000</color>
     <color name="dn_icon_tint_color">@color/mdr_white</color>
     <color name="dn_text_color_black">@color/dark_text_primary_color</color>
     <color name="dn_text_color_black_disable">#666666</color>
